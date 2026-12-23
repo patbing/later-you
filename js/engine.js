@@ -16,6 +16,7 @@ export const PICK_MAX_WORDS = 10;
 export const FOLLOWUP_MAX_WORDS = 60;
 
 export const COST_NOTE = "Runs on your own balance; quest credit works.";
+export const FUTURE_NOTE = "Nobody at this table knows the future. A model wrote four ways of looking at your question.";
 export const PRIVACY_NOTE = "Your question goes to Pollinations and is not saved by this page.";
 export const DEMO_NOTE = "Example, no sign-in needed. Written by hand, not live model output.";
 export const PROFESSIONAL_NOTE = "For medical, legal, or money questions, check with a qualified professional.";
@@ -34,7 +35,7 @@ export const SEATS = Object.freeze([
         voice: "alloy",
         candle: 88,
         care: "Tonight's mood and one small next step.",
-        focus: "You care about how tonight feels and one small, ordinary thing to do next. Do not promise that it will fix anything.",
+        focus: "You are the only one here who still has to get up and live this. You are tired, practical, a little impatient, and you think in hours. You name what the body and the evening need, and one small thing that would make the morning easier. You distrust big talk about life. Short sentences.",
     }),
     Object.freeze({
         id: "year",
@@ -43,7 +44,7 @@ export const SEATS = Object.freeze([
         voice: "nova",
         candle: 64,
         care: "What actually changed, and what was annoying.",
-        focus: "You care about what actually changed and what was annoying or tiring along the way. You remember ordinary effort more than drama.",
+        focus: "You are wry and honest about logistics. You care about the dull side of each choice: the errands, the phone calls, the money, the parts nobody warns you about. You say which cost of each option people usually leave out. You think tomorrow-you is too focused on getting comfortable. Dry humour is welcome.",
     }),
     Object.freeze({
         id: "decade",
@@ -52,7 +53,7 @@ export const SEATS = Object.freeze([
         voice: "onyx",
         candle: 44,
         care: "The people and habits that stayed.",
-        focus: "You care about people and habits: who stayed close and which small habits shaped the days.",
+        focus: "You look at patterns. You care about who gets your ordinary weeks and what this choice would teach you to do again. You name the pattern you see in how the question is worded. You are direct, and you push back on whoever only counted costs.",
     }),
     Object.freeze({
         id: "eighty",
@@ -61,7 +62,7 @@ export const SEATS = Object.freeze([
         voice: "fable",
         candle: 26,
         care: "What stayed in memory.",
-        focus: "You care about what stayed in memory and what turned out to matter. You are plain, gentle, and unsentimental.",
+        focus: "You are amused, unhurried, and brief. You care about which part of this would be worth telling as a story, and which part nobody would mention at all. You take one worry off the table by saying it is small, and you put one thing back on it that the others avoided. Never sugary.",
     }),
 ]);
 
@@ -354,6 +355,9 @@ function countQuestionMarks(text) {
     return (text.match(/[?\uFF1F]/g) ?? []).length;
 }
 
+// Every seat used to open with this line in live tests, which made four voices sound like one.
+const STOCK_LINE = /can(?:no|['\u2019])t (?:tell you|know) how (?:it|this|things)/i;
+
 /**
  * Check one seat reply against the rules.
  * `sources` is a string or an array of earlier texts. For seat 1 it is the user's concern;
@@ -391,6 +395,9 @@ export function validateSeatReply(raw, sources, options = {}) {
                 code: "says_length",
                 message: `The spoken reply must be ${SAYS_MIN_WORDS} to ${SAYS_MAX_WORDS} words (it had ${words}).`,
             });
+        }
+        if (STOCK_LINE.test(says)) {
+            errors.push({ code: "says_stock", message: "Leave out the line about not knowing how it went. Say what you think instead." });
         }
     }
 
@@ -534,10 +541,9 @@ export function buildSeatMessages({ seatIndex, concern, known = "", prior = [] }
         "You are one voice at a quiet table in an app called Later You.",
         `You speak as the user's own self: ${seat.name}.`,
         `What this seat cares about: ${seat.focus}`,
-        "You do not know the future or how things turned out. You are not a therapist, adviser, or fortune teller.",
-        "Never pretend to know what happened. Say plainly that you cannot know, for example: \"I can't tell you how it went.\"",
-        "Do not invent specific events, names, places, dates, diagnoses, or numbers. Keep details ordinary and unspecific.",
-        "Speak directly to the user as \"I\" and \"you\". Be warm, plain, and specific. Do not use lists, headings, or drama.",
+        "You are a point of view, not a prophet. Never state what happened, and never invent events, names, dates, diagnoses, or numbers. The page already tells the user that nobody here knows the future, so do not say it again.",
+        "Take a side. Say something the other voices would not say, and use the user's own details, not general comfort. Do not say that both things matter, do not praise the user for caring, and do not offer balance for its own sake.",
+        "Speak directly to the user as \"I\" and \"you\". Plain words. No lists, headings, or drama.",
         "Reply with one JSON object only, with no text outside it.",
         "",
         "The JSON object must have exactly these keys:",
@@ -553,7 +559,7 @@ export function buildSeatMessages({ seatIndex, concern, known = "", prior = [] }
     } else {
         systemLines.push(
             "- says: 60 to 110 words, in your voice.",
-            "- picks_up: 3 to 10 words copied exactly from an earlier voice at the table. Prefer the voice that just spoke. Use the same words in the same order. Do not add quotation marks.",
+            "- picks_up: 3 to 10 words copied exactly from an earlier voice at the table, preferably the one that just spoke. Pick the words you most want to answer: a claim, not a greeting or a filler phrase. Use the same words in the same order. Do not add quotation marks. Your says must answer that claim by disagreeing with it or taking it further.",
             "- asks: exactly one question to the user, ending with a question mark.",
         );
     }
@@ -632,7 +638,7 @@ export function buildFollowUpMessages({ seatIndex, concern, known = "", replies 
         `You speak as the user's own self: ${seat.name}.`,
         `What this seat cares about: ${seat.focus}`,
         "The user is answering a question you asked. Reply to what they actually said, in your own voice.",
-        "Keep it short and human: 60 words or fewer. Do not claim to know the future. Say plainly when you cannot know how things went.",
+        "Keep it short and human: 60 words or fewer. Take a side, and do not claim to know the future.",
         "Do not invent specific events, names, places, dates, diagnoses, or numbers. Do not give a lecture.",
         "Reply with one JSON object only: {\"says\": \"...\"}",
     ].join("\n");

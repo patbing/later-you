@@ -444,7 +444,7 @@ describe("prompt builders", () => {
 
         const system = messages[0].content;
         assert.match(system, /You tomorrow morning/);
-        assert.match(system, /I can't tell you how it went/);
+        assert.match(system, /not a prophet/);
         assert.match(system, /"urgent"/);
         assert.match(system, /60 to 110 words/);
         assert.match(system, /3 to 10 words/);

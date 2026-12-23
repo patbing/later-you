@@ -7,6 +7,7 @@ import {
     TTS_MODEL,
     SEATS,
     COST_NOTE,
+    FUTURE_NOTE,
     PRIVACY_NOTE,
     PROFESSIONAL_NOTE,
     URGENT_TITLE,
@@ -1011,6 +1012,7 @@ function renderRound() {
                 {},
                 h("p", { class: "eyebrow" }, "Live round"),
                 h("h2", { id: "round-title", tabindex: "-1" }, "The table"),
+                h("p", { class: "fine" }, FUTURE_NOTE),
             ),
             h(
                 "button",
