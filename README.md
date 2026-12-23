@@ -2,14 +2,18 @@
 
 [![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai/?ref=badge)
 
+**Play:** https://patbing.github.io/later-you/
+
+![later-you in a live round](screenshot.png)
+
 Later You is a small tabletop app for one real worry. You write it down, and four voices of your later self answer in turn: tomorrow morning, one year, ten years, and age eighty. Each voice has to pick up words that were really said before it, so the underline shows where the table truly listened.
 
 ## Rules
 
 - **Input.** Write 20 to 600 characters. Optionally add one thing you already know about it (up to 300 characters).
-- **Four seats, in order.** You tomorrow morning (alloy), You in a year (nova), You in ten years (onyx), and You at eighty (fable). Each seat has its own concern: tonight and the next small step, what actually changed and what was annoying, people and habits, and what stayed in memory.
+- **Four seats, in order.** You tomorrow morning (alloy), You in a year (nova), You in ten years (onyx), and You at eighty (fable). Each seat has its own concern: tonight and the next small step, what actually changed and what was annoying, people and habits, and what stayed in memory. Each seat has to take a side and answer a claim made before it.
 - **One call per seat.** Every seat sees the concern and all earlier seats' words. It answers with JSON: `says` (60 to 110 words), `picks_up` (3 to 10 words copied from the earlier words), and `asks` (one question to you). The first call also returns an `urgent` true/false field.
-- **No made-up future.** Prompts tell every seat not to claim it knows how things went or to invent events, names, dates, or numbers. It should say plainly when it cannot know.
+- **No made-up future.** Prompts tell every seat not to say what happened or to invent events, names, dates, or numbers. The page says once that nobody at the table knows the future, and a reply that repeats that line is sent back.
 - **Quotes are checked.** The engine verifies `picks_up` against the earlier words, ignoring case, punctuation, apostrophes, spacing, and line breaks. If the quote is missing, the app asks once more. If it is still missing and the rest of the reply is valid, the reply is shown without a quote mark. Verified quotes are underlined in the earlier words and named in the new reply.
 - **Broken replies.** Every model reply is checked in `js/engine.js`. A bad reply gets one retry with a correction. If it is still bad, the page shows a readable error and a Try again button for that step.
 - **One question back.** After the four seats, you can answer one of their four questions. Only that seat replies again, in 60 words or fewer. You can skip this step.
@@ -67,3 +71,7 @@ node --check tests/engine.test.js
 - `js/app.js` — screens, state, retry flow, audio, accessibility, and event handling.
 - `js/api.js` — Pollinations calls and sign-in helpers (unchanged).
 - `tests/engine.test.js` — `node --test` suite.
+
+## Made with
+
+Built with AI coding agents: DeepSeek V4.1 Flash wrote most of the code, Claude set the rules, ran live rounds and fixed what they showed.
