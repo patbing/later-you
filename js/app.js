@@ -12,6 +12,7 @@ import {
     PROFESSIONAL_NOTE,
     URGENT_TITLE,
     URGENT_MESSAGE,
+    SUPPORT_NOTE,
     MIN_CONCERN,
     MAX_CONCERN,
     MAX_KNOWN,
@@ -28,6 +29,7 @@ import {
     formatIssues,
     containsUrgentLanguage,
     needsProfessionalNote,
+    needsSupportNote,
     buildSeatMessages,
     buildRetryMessages,
     buildFollowUpMessages,
@@ -94,6 +96,7 @@ const state = {
     concern: "",
     known: "",
     proNote: false,
+    supportNote: false,
     urgent: false,
     seats: [], // [{ status, reply, followUp }]
     stage: "idle", // idle | seats | followup | closing | closed
@@ -433,7 +436,7 @@ function renderSeatHeading(meta, id) {
     );
 }
 
-function renderQuestionSlip(concern, known, concernRanges, { privacy = false, proNote = false } = {}) {
+function renderQuestionSlip(concern, known, concernRanges, { privacy = false, proNote = false, supportNote = false } = {}) {
     return h(
         "aside",
         { class: "question-slip paper", "aria-label": "Your question on the table" },
@@ -447,6 +450,7 @@ function renderQuestionSlip(concern, known, concernRanges, { privacy = false, pr
                 known,
             )
             : null,
+        supportNote ? h("p", { class: "pro-note support-note", role: "note" }, SUPPORT_NOTE) : null,
         proNote ? h("p", { class: "pro-note" }, PROFESSIONAL_NOTE) : null,
         privacy ? h("p", { class: "fine fine--ink slip-fine" }, PRIVACY_NOTE) : null,
     );
@@ -1020,7 +1024,7 @@ function renderRound() {
                 "Start over",
             ),
         ),
-        renderQuestionSlip(state.concern, state.known, marks.concern, { privacy: true, proNote: state.proNote }),
+        renderQuestionSlip(state.concern, state.known, marks.concern, { privacy: true, proNote: state.proNote, supportNote: state.supportNote }),
         h("p", { class: "round-status", id: "round-status", tabindex: "-1" }, roundStatusText()),
         state.error ? renderErrorPanel(state.error) : null,
         hasTracks ? renderAudioBar() : null,
@@ -1171,6 +1175,7 @@ function resetRoundData() {
     state.concern = "";
     state.known = "";
     state.proNote = false;
+    state.supportNote = false;
     state.urgent = false;
     state.seats = [];
     state.stage = "idle";
@@ -1226,6 +1231,7 @@ function beginLive(concern, known) {
     state.known = check.value.known;
     const combined = `${state.concern}\n${state.known}`;
     state.proNote = needsProfessionalNote(combined);
+    state.supportNote = needsSupportNote(combined);
     state.seats = SEATS.map(() => ({ status: "waiting", reply: null, followUp: null }));
 
     if (containsUrgentLanguage(combined)) {
@@ -1433,6 +1439,16 @@ async function runSummary() {
 
 async function submitFollowUp(seatIndex, answer) {
     if (state.busy || state.screen !== "round") return;
+    // The answer gets the same check as the first question before anything is sent.
+    if (containsUrgentLanguage(answer)) {
+        stopAudio({ clearNote: true });
+        state.urgent = true;
+        state.stage = "idle";
+        state.error = null;
+        render({ focus: "#urgent-heading" });
+        return;
+    }
+    if (needsSupportNote(answer)) state.supportNote = true;
     const token = roundToken;
     state.error = null;
     state.stage = "followup";

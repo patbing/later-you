@@ -7,6 +7,7 @@ import {
     DEMO_NOTE,
     SEATS,
     URGENT_PHRASES,
+    SUPPORT_PHRASES,
     TEXT_MODEL,
     TTS_MODEL,
     validateConcern,
@@ -26,6 +27,7 @@ import {
     findUrgentPhrases,
     findProfessionalTopics,
     needsProfessionalNote,
+    needsSupportNote,
     buildSeatMessages,
     buildRetryMessages,
     buildFollowUpMessages,
@@ -380,7 +382,13 @@ describe("safety word lists", () => {
             "I struggle with self-harm",
             "I keep wanting to hurt myself",
             "my partner hits me when I get home",
-            "I was abused as a child",
+            "my husband is abusing me",
+            "I am being abused at home",
+            "he suddenly hits me",
+            "I was raped last year",
+            "my dad hits me",
+            "I am in danger",
+            "we are not safe at home",
             "he threatened to kill me",
             "this is an emergency",
             "I can't breathe",
@@ -394,6 +402,58 @@ describe("safety word lists", () => {
         assert.ok(URGENT_PHRASES.includes("don't want to live"));
         assert.ok(!containsUrgentLanguage(""));
         assert.ok(!containsUrgentLanguage(null));
+    });
+
+    test("ordinary questions with sensitive words get the support note and still open the table", () => {
+        const ordinary = [
+            "My boss is abusive. Should I quit before I find a new job?",
+            "I was abused as a child. Should I invite my father to my wedding?",
+            "Should I volunteer at a shelter for abused dogs this spring?",
+            "Should I take the job at the drug abuse clinic or stay where I am?",
+            "My sister left an abusive marriage. Should she move in with me?",
+            "My dad had a heart attack last spring. Should I move back home?",
+            "My job is in danger. Should I start looking now?",
+            "My savings are not safe in one stock. Should I sell?",
+        ];
+        for (const text of ordinary) {
+            assert.deepEqual(findUrgentPhrases(text), [], `should open the table: ${text}`);
+            assert.equal(needsSupportNote(text), true, `should show the support note: ${text}`);
+        }
+        assert.equal(needsSupportNote("Should I move to a new city this year?"), false);
+        assert.equal(needsSupportNote(""), false);
+    });
+
+    test("no phrase is lost: every moved word still shows support, and self-harm words still close the table", () => {
+        for (const phrase of SUPPORT_PHRASES) {
+            assert.equal(needsSupportNote(phrase), true, phrase);
+            assert.ok(!URGENT_PHRASES.includes(phrase), phrase);
+        }
+        for (const text of ["suicide", "suicidal", "kms", "overdose", "self harm", "end it all"]) {
+            assert.equal(containsUrgentLanguage(text), true, text);
+        }
+    });
+
+    test("\"it hits me\" is a figure of speech, \"he hits me\" is not", () => {
+        assert.equal(containsUrgentLanguage("Some days it hits me that I am forty and still renting."), false);
+        assert.equal(containsUrgentLanguage("It's hitting me that they are all grown up."), false);
+        assert.equal(containsUrgentLanguage("It hits me that I should leave, because he hits me."), true);
+        assert.equal(containsUrgentLanguage("My brother hits me when our parents are out."), true);
+        assert.equal(containsUrgentLanguage("My wife is hitting me again."), true);
+    });
+
+    test("sensitive concerns add the care rule to every prompt, ordinary ones do not", () => {
+        const care = /never blame the user/;
+        const system = (messages) => messages[0].content;
+        const sensitive = "My boss is abusive. Should I quit before I find a new job?";
+        const plain = "Should I move to a new city this year?";
+        const replies = [0, 1, 2, 3].map(() => ({ says: "Some words.", asks: "Why?" }));
+        for (let seatIndex = 0; seatIndex < 4; seatIndex += 1) {
+            assert.match(system(buildSeatMessages({ seatIndex, concern: sensitive, prior: replies.slice(0, seatIndex) })), care);
+            assert.doesNotMatch(system(buildSeatMessages({ seatIndex, concern: plain, prior: replies.slice(0, seatIndex) })), care);
+        }
+        assert.match(system(buildFollowUpMessages({ seatIndex: 0, concern: plain, replies, answer: "My ex was abusive." })), care);
+        assert.match(system(buildSummaryMessages({ concern: sensitive, replies })), care);
+        assert.doesNotMatch(system(buildSummaryMessages({ concern: plain, replies })), care);
     });
 
     test("only a real emergency use of \"emergency\" triggers, not \"emergency fund\"", () => {

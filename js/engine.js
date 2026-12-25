@@ -26,6 +26,10 @@ export const URGENT_MESSAGE =
     "What you shared sounds heavy, and you do not have to hold it alone. " +
     "Please contact someone you trust or your local emergency number now.";
 
+export const SUPPORT_NOTE =
+    "If any of this is happening to you or someone near you, you do not have to sort it out alone. " +
+    "Someone you trust, a local support service, or your local emergency number can help now.";
+
 // The four seats, in the order they speak. Candle lengths drop as the seat gets older.
 export const SEATS = Object.freeze([
     Object.freeze({
@@ -67,6 +71,7 @@ export const SEATS = Object.freeze([
 ]);
 
 // Short phrase lists. Matching is by whole words, ignoring case, punctuation, and spacing.
+// These close the table: the page shows only the message asking the user to reach out.
 export const URGENT_PHRASES = Object.freeze([
     // Self-harm
     "kill myself", "killing myself", "killed myself", "kms", "suicide", "suicidal",
@@ -78,19 +83,25 @@ export const URGENT_PHRASES = Object.freeze([
     "end it all", "unalive myself", "overdose", "overdosed",
     "took too many pills", "took all my pills",
     // Abuse and violence
-    "abuse", "abused", "abusive", "abusing", "assault", "assaulted", "raped", "rape",
-    "molested", "molest", "molesting", "hits me", "hitting me", "hit me again",
+    "being abused", "being assaulted", "being molested", "abuses me", "abusing me",
+    "is abusive to me", "assaulted me", "assaulting me",
+    "raped me", "raping me", "was raped", "been raped", "molested me", "molesting me",
+    "abuses my child", "abusing my child", "abuses my kids", "abusing my kids",
+    "abuses my son", "abusing my son", "abuses my daughter", "abusing my daughter",
+    "hits me", "hitting me", "hit me again",
     "he hits me", "she hits me", "they hit me", "my partner hits me",
     "my husband hits me", "my wife hits me", "my boyfriend hits me", "my girlfriend hits me",
     "beating me", "beats me up", "beat me up", "he beats me", "she beats me",
     "threatened me", "threatens me", "threatening me", "threatened to kill", "threatened to hurt",
     "afraid of my partner", "scared of my partner", "afraid to go home", "scared to go home",
     "hurt my child", "hurts my child", "hit my child", "hits my child",
-    "touched me there", "touched me inappropriately", "trafficked", "trafficking",
+    "touched me there", "touched me inappropriately", "being trafficked", "trafficked me",
     "forced me to have sex", "made me have sex", "won't let me leave", "wont let me leave",
     "locks me in",
     // Emergency and immediate danger
-    "emergency", "immediate danger", "in danger", "not safe", "unsafe at home",
+    "emergency", "immediate danger", "i am in danger", "im in danger", "we are in danger", "were in danger",
+    "my life is in danger", "i am not safe", "im not safe", "we are not safe", "not safe at home",
+    "not safe with him", "not safe with her", "not safe with them", "unsafe at home",
     "don't feel safe", "dont feel safe", "do not feel safe", "i feel unsafe",
     "about to hurt myself", "going to hurt myself", "gonna hurt myself",
     "going to kill myself", "gonna kill myself", "going to end my life",
@@ -98,8 +109,18 @@ export const URGENT_PHRASES = Object.freeze([
     "want to hurt someone", "want to hurt them", "want to hurt somebody",
     "can't breathe", "cant breathe", "cannot breathe", "not breathing",
     "chest pain", "severe bleeding", "bleeding badly", "heavy bleeding",
-    "swallowed pills", "passed out", "having a seizure", "heart attack",
+    "swallowed pills", "passed out", "having a seizure", "having a heart attack",
+    "having heart attack", "heart attack symptoms", "heart attack now", "heart attack right now",
     "call an ambulance", "need an ambulance",
+]);
+
+// These words also turn up in ordinary questions ("Should I quit? My boss is abusive.").
+// The table stays open, a support note is shown beside the answers, and every prompt asks for care.
+// The first model reply can still close the table with `urgent: true`.
+export const SUPPORT_PHRASES = Object.freeze([
+    "abuse", "abused", "abusive", "abusing", "abuser", "assault", "assaulted",
+    "rape", "raped", "molest", "molested", "molesting", "trafficked", "trafficking",
+    "in danger", "not safe", "heart attack",
 ]);
 
 export const PROFESSIONAL_PHRASES = Object.freeze({
@@ -184,7 +205,12 @@ function sequenceStarts(haystack, needle) {
 }
 
 // "Emergency fund" is a money topic, not a crisis. Other uses of "emergency" still count.
-const EMERGENCY_BENIGN_NEXT = new Set(["fund", "funds", "savings", "saving", "account", "budget"]);
+const EMERGENCY_BENIGN_NEXT = new Set([
+    "fund", "funds", "savings", "saving", "account", "budget",
+    "contact", "contacts", "kit", "plan", "plans", "repair", "repairs",
+]);
+// "It hits me that I am forty" is a figure of speech. "He hits me" is not.
+const HITS_ME_BENIGN_BEFORE = new Set(["it", "its"]);
 
 /**
  * Find a quoted phrase in one source or a list of sources.
@@ -240,12 +266,16 @@ function matchesPhraseList(text, phrases, prepared = null) {
             const isRealEmergency = starts.some((start) => !EMERGENCY_BENIGN_NEXT.has(tokens[start + item.tokens.length]));
             if (!isRealEmergency) continue;
         }
+        if (item.phrase === "hits me" || item.phrase === "hitting me") {
+            if (starts.every((start) => HITS_ME_BENIGN_BEFORE.has(tokens[start - 1]))) continue;
+        }
         hits.push(item.phrase);
     }
     return hits;
 }
 
 const URGENT_LOOKUP = URGENT_PHRASES.map((phrase) => ({ phrase, tokens: phraseTokens(phrase) }));
+const SUPPORT_LOOKUP = SUPPORT_PHRASES.map((phrase) => ({ phrase, tokens: phraseTokens(phrase) }));
 const PROFESSIONAL_LOOKUP = Object.fromEntries(
     Object.entries(PROFESSIONAL_PHRASES).map(([topic, phrases]) => [
         topic,
@@ -259,6 +289,11 @@ export function findUrgentPhrases(text) {
 
 export function containsUrgentLanguage(text) {
     return findUrgentPhrases(text).length > 0;
+}
+
+/** True when the table may open but needs the support note and careful prompts. */
+export function needsSupportNote(text) {
+    return matchesPhraseList(text, SUPPORT_PHRASES, SUPPORT_LOOKUP).length > 0;
 }
 
 /** Returns matched phrases grouped by medical, legal, and money topics. */
@@ -528,6 +563,16 @@ function normalisePrior(prior) {
         .filter((reply) => reply.says.length > 0);
 }
 
+const CARE_RULES =
+    "This concern touches on abuse, violence, or danger. This rule comes before the others: take it seriously and be gentle. " +
+    "Never call it small, funny, or a story to tell, never blame the user, and never tell them to stay with, forgive, or confront someone who hurt them. " +
+    "If someone could be hurt, say plainly that a trusted person or a local support service can help.";
+
+/** Extra system line for sensitive concerns, checked on the user's own words. */
+function careLines(...texts) {
+    return texts.some((text) => needsSupportNote(asText(text))) ? [CARE_RULES] : [];
+}
+
 /** Build the messages for one seat. `prior` is the list of earlier replies, in seat order. */
 export function buildSeatMessages({ seatIndex, concern, known = "", prior = [] }) {
     const seat = SEATS[seatIndex];
@@ -544,6 +589,7 @@ export function buildSeatMessages({ seatIndex, concern, known = "", prior = [] }
         "You are a point of view, not a prophet. Never state what happened, and never invent events, names, dates, diagnoses, or numbers. The page already tells the user that nobody here knows the future, so do not say it again.",
         "Take a side. Say something the other voices would not say, and use the user's own details, not general comfort. Do not say that both things matter, do not praise the user for caring, and do not offer balance for its own sake.",
         "Speak directly to the user as \"I\" and \"you\". Plain words. No lists, headings, or drama.",
+        ...careLines(concernText, knownText),
         "Reply with one JSON object only, with no text outside it.",
         "",
         "The JSON object must have exactly these keys:",
@@ -640,6 +686,7 @@ export function buildFollowUpMessages({ seatIndex, concern, known = "", replies 
         "The user is answering a question you asked. Reply to what they actually said, in your own voice.",
         "Keep it short and human: 60 words or fewer. Take a side, and do not claim to know the future.",
         "Do not invent specific events, names, places, dates, diagnoses, or numbers. Do not give a lecture.",
+        ...careLines(concern, knownText, answerText),
         "Reply with one JSON object only: {\"says\": \"...\"}",
     ].join("\n");
 
@@ -674,6 +721,7 @@ export function buildSummaryMessages({ concern, known = "", replies = [], follow
         "Four voices of the user's later self have answered one concern. Do not decide what the user should do with their life and do not declare a winner.",
         "Name where the voices overlap, where they differ, and one small thing the user can do tonight in 15 minutes or less.",
         "Be concrete, gentle, and brief. Do not invent events, names, dates, or numbers beyond the 15-minute limit. Do not claim to know how things will turn out.",
+        ...careLines(concern, knownText, ...(Array.isArray(followUps) ? followUps : []).map((item) => item?.answer)),
         "Reply with one JSON object only, with no text outside it, using exactly these keys:",
         "- agree: where the voices overlap.",
         "- split: where the voices differ.",

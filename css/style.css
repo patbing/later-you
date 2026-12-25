@@ -1173,6 +1173,11 @@ textarea[aria-invalid="true"] {
   color: var(--ink);
 }
 
+.support-note {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .slip-fine {
   margin-top: 10px;
 }
